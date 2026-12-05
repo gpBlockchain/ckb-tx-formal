@@ -1,26 +1,21 @@
 # CkbTxFormal
 
 **Generic Lean 4 formal-verification framework for CKB (Nervos) contracts**, with
-contract instances under `CkbTxFormal/Contracts/`.
-
-* **Framework** — transaction / cell / script-group model, polymorphic
-  `LockContract` / `TypeContract`, shared Blake2b & `CKB_TX_MESSAGE_ALL` axioms.
-* **Instances** — `Contracts/SphincsLock` (production SPHINCS+ lock) and
-  `Contracts/Skeleton` (AlwaysSuccess / AlwaysFail toys).
+a completed-enough **CKB base model** (transaction, header, epoch, `since`,
+deps, script groups) and contract instances under `CkbTxFormal/Contracts/`.
 
 Repo: https://github.com/gpBlockchain/ckb-tx-formal
 
 ## 中文说明
 
-这是面向 **CKB 合约** 的通用形式化验证框架（Lean 4），不是只服务某一个锁：
+面向 **CKB 合约** 的通用形式化框架（Lean 4）：
 
-* 框架层：Cell / Script / Transaction、lock & type script group、通用
-  `Verdict ε` / `LockContract ε` 接口。
-* 实例层：`sphincs_lock` 把文档与 C 源码中的约束、错误码 101–111 建成可证明的
-  Statement；另有 AlwaysSuccess / AlwaysFail 演示如何挂接接口。
-* 加密（Blake2b、SPHINCS+ 验签等）为公理，不假装证明后量子安全性。
-* 新增合约：按下方 “How to add a new contract” 在 `Contracts/<Name>/` 实现即可。
-* 技能：仓库内 [`skills/ckb-contract-formal-verification/SKILL.md`](skills/ckb-contract-formal-verification/SKILL.md)，说明如何对一个合约做形式化验证。
+* **基础层**：RFC 0022 交易字段、`Header` / `Epoch`、RFC 0017 **`since` 共识规则**、
+  capacity、lock/type script group、`Transaction.WellFormed`。
+* **合约层**：`LockContract` / `TypeContract`；实例含 `sphincs_lock` 与 Skeleton。
+* **`since` 是共识规则**，不是锁脚本检查；除非合约源码自己读 `since`，实例里
+  不要重复实现。形式化合约时应复用框架的 `sinceValid` / `WellFormed`。
+* 加密为公理；详见 `LIMITATIONS.md`。
 
 ## Check / build
 
@@ -28,11 +23,9 @@ Repo: https://github.com/gpBlockchain/ckb-tx-formal
 curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
   | sh -s -- -y --default-toolchain leanprover/lean4:v4.14.0
 source "$HOME/.elan/env"
-
 git clone https://github.com/gpBlockchain/ckb-tx-formal.git
 cd ckb-tx-formal
-./scripts/check.sh    # sorry/admit scan + lake build
-# or: lake build
+./scripts/check.sh
 ```
 
 Toolchain: `leanprover/lean4:v4.14.0` (no Mathlib).
@@ -41,136 +34,61 @@ Toolchain: `leanprover/lean4:v4.14.0` (no Mathlib).
 
 ```
 CkbTxFormal/
-  Basic.lean                 Bytes, Hash32, HashType, Capacity
-  Cell.lean                  Script, Cell, OutPoint, CellInput
-  Transaction.lean           Tx, WitnessArgs, lock/type groups, capacity sums
-  Crypto.lean                Shared axioms: blake2bPersonal, ckbTxMessageAll
-  Contract.lean              Verdict ε, ScriptContext, LockContract, TypeContract
+  Basic.lean / Cell.lean     Bytes, Hash32, Script, Cell, OutPoint, CellInput.since
+  Header.lean                Header, Epoch (pack/unpack, le, add)
+  Since.lean                 RFC 0017 flags, decode, sinceSatisfied, txSinceValid
+  Transaction.lean           version, deps, inputs/outputs/outputs_data, witnesses,
+                             script groups, capacity, WellFormed
+  Crypto.lean / Contract.lean
   Framework/
-    ScriptGroup.lean         sameGroup + first-index witness theorems (generic)
-  Contracts/
-    SphincsLock/
-      Error.lean             ErrorCode 101–111; abbrev Result := Verdict ErrorCode
-      ParamId.lean           Param IDs 48–59, pk/sig sizes, flag helpers
-      Crypto.lean            ckb-sphincs+-sct/msg, configHash, sphincsVerify
-      Multisig.lean          S/R/M/N, PWOS, WitnessLock
-      Unlock.lean            unlock, lockContract
-      Theorems/              Header, Args, Witness, Accept (no sorry)
-    Skeleton/
-      Unlock.lean            AlwaysSuccess / AlwaysFail + tiny theorems
+    ScriptGroup.lean         sameGroup + first-index witness theorems
+    Since.lean               since decode / absolute+relative block theorems
+    WellFormed.lean          empty tx WellFormed; outputs_data length; commit len
+  Contracts/SphincsLock/ …   production SPHINCS+ lock instance
+  Contracts/Skeleton/ …      AlwaysSuccess / AlwaysFail
+skills/ckb-contract-formal-verification/SKILL.md
 ```
 
-## Framework API (for agents / new contracts)
+## CKB base model (framework)
 
-| Piece | Module | Role |
-|-------|--------|------|
-| Bytes / Hash32 | `CkbTxFormal.Basic` | Byte strings, 32-byte digests |
-| Script / Cell | `CkbTxFormal.Cell` | `Script.sameGroup`, capacity, lock/type |
-| Transaction | `CkbTxFormal.Transaction` | inputs, `inputCells`, witnesses, deps; `lockGroupIndices`, `typeGroupIndices`, `groupLockBytes?`, `capacityConserved` |
-| Shared crypto | `CkbTxFormal.Crypto` | `blake2bPersonal`, `ckbTxMessageAll` |
-| Contract API | `CkbTxFormal.Contract` | see below |
-| Generic theorems | `CkbTxFormal.Framework.ScriptGroup` | `sameGroup` refl/symm/trans; first-index lock/type witness lemmas |
+| Piece | Module | Notes |
+|-------|--------|-------|
+| Script / Cell / OutPoint / CellInput | `Cell` | `since : UInt64` on every input; HashType data/type/data1/data2 |
+| Header / Epoch | `Header` | number, epoch, timestamp (ms), hash; E/I/L pack |
+| Since | `Since` | `LOCK_TYPE_FLAG`, metric block/epoch/timestamp, absolute/relative; `ChainContext` |
+| Transaction | `Transaction` | `version`, `cellDeps`, `headerDeps`, `inputs`, `outputs`, `outputsData`, `witnesses`, `inputCells`, `expandedCellDeps` hook |
+| Well-formedness | `Transaction.WellFormed` | inputs resolved, outputs↔outputs_data length, capacity conserved, `sinceValid` |
+| Lock/Type API | `Contract` | `Verdict ε`, `LockContract`, `TypeContract`, `ScriptContext` |
 
-### `CkbTxFormal.Contract`
+### Since (consensus)
 
-```lean
-inductive Verdict (ε : Type) where
-  | accept
-  | reject (err : ε)
+Constants and checks follow CKB / RFC 0017:
 
-structure ScriptContext where
-  script : Script
-  tx : Transaction
+* `since = 0` → disabled (ok)
+* reserved bits or metric `11` → invalid
+* absolute/relative × block / epoch / timestamp against `ChainContext`
+  (`targetBlockNumber` = tip+1, `targetEpoch`, precomputed `targetMedianTime`,
+  per-input `InputCommitInfo`)
 
-structure LockContract (ε : Type) where
-  verify : ScriptContext → Verdict ε
-
-structure TypeContract (ε : Type) where
-  verify : ScriptContext → Verdict ε
-
-def LockContract.run (c : LockContract ε) (script : Script) (tx : Transaction) : Verdict ε
-```
-
-Helpers on context: `ScriptContext.groupLockBytes?`, `ScriptContext.firstGroupIndex?`.
-
-Error codes are **per contract** (`ε`). The framework never hardcodes 101–111.
+**Proved (block metric + decode):** zero ok; reserved/metric-11 invalid;
+absolute block gt/le target; relative immature/mature; empty tx since;
+commit-length mismatch rejected. Epoch/timestamp paths are implemented in
+`sinceSatisfied`; see LIMITATIONS for median-window and dep_group gaps.
 
 ## How to add a new contract
 
-### English recipe
+1. Sit on the **base model**: reuse `Transaction.WellFormed`, `sinceValid`,
+   script groups, capacity — do **not** re-encode `since` inside the lock
+   unless the script source reads it.
+2. Create `CkbTxFormal/Contracts/<Name>/` with `Error.lean`, model, `Unlock.lean`,
+   `Theorems/`.
+3. `abbrev Result := Verdict ErrorCode`; implement `LockContract` / `TypeContract`.
+4. Prove accept/reject; no `sorry`. Import from `CkbTxFormal.lean`. Run
+   `./scripts/check.sh`.
 
-1. **Create a folder** `CkbTxFormal/Contracts/<Name>/` (e.g. `Acp`, `Xudt`).
-2. **Define errors** in `Error.lean` under namespace
-   `CkbTxFormal.Contracts.<Name>`:
-   - `inductive ErrorCode` (or any `ε`)
-   - `abbrev Result := Verdict ErrorCode`
-3. **Model** args / cell data / witness layouts as structures + predicates
-   (see `SphincsLock/Multisig.lean` for a full example, or `Skeleton` for minimal).
-4. **Implement unlock** in `Unlock.lean`:
-   - A decision function `unlock : … → Verdict ErrorCode` (or `Result`)
-   - Optionally package it as
-     `def lockContract : LockContract ErrorCode where verify := …`
-     using `ScriptContext` (`ctx.script`, `ctx.tx`, `ctx.groupLockBytes?`).
-5. **Prove** reject/accept theorems under `Contracts/<Name>/Theorems/` with
-   **no `sorry`/`admit`** in end theorems (list unfinished work in
-   `LIMITATIONS.md` instead).
-6. **Import** the new modules from root `CkbTxFormal.lean`.
-7. **Run** `./scripts/check.sh`.
+Full recipe: `skills/ckb-contract-formal-verification/SKILL.md`.
 
-Contract-specific crypto (non-Blake2b schemes, personalization strings) goes
-under the instance (e.g. `SphincsLock/Crypto.lean`), not in the framework
-`Crypto.lean`.
+## Instances
 
-### 中文步骤（简）
-
-1. 新建 `CkbTxFormal/Contracts/<名字>/`
-2. `Error.lean`：合约自己的错误码，`abbrev Result := Verdict ErrorCode`
-3. 把 args / witness / 约束建成结构和谓词
-4. `Unlock.lean`：写出 `unlock`，需要时包成 `LockContract`
-5. `Theorems/` 里证明拒绝/接受；禁止用 `sorry` 冒充完成
-6. 根模块 `CkbTxFormal.lean` 加上 import
-7. 跑 `./scripts/check.sh`
-
-参考实例：
-
-* 完整锁：`Contracts/SphincsLock/`
-* 最小挂接：`Contracts/Skeleton/Unlock.lean`
-
-## Instance: sphincs_lock
-
-Models
-[sphincs_lock](https://retricsu.github.io/community-scripts/sphincs_lock.md) /
-[quantum-resistant-lock-script](https://github.com/nervosnetwork/quantum-resistant-lock-script).
-
-| Check | Error |
-|-------|-------|
-| args length ≠ 32 | **104** ARGS |
-| missing WitnessArgs.lock | **106** WITNESS |
-| bad S/R/M/N header | **103** ENCODING |
-| PWOS / N / M / R / param / lengths | **106** WITNESS |
-| config hash ≠ args | **105** MULTISIG_HASH |
-| message-all failure | **102** MESSAGE |
-| leaf sig failure | **111** LEAF_VERIFY |
-
-**Proved** (under `Contracts/SphincsLock/Theorems/`): header/args/witness rejects,
-`unlock_accepts_well_formed`, message/leaf rejects, plus framework script-group
-lemmas. **Assumed:** Blake2b, SPHINCS+ verify, concrete message-all bytes.
-
-## Instance: Skeleton
-
-`alwaysSuccess` / `alwaysFail` implement `LockContract` directly; theorems are
-`rfl`. Use as a template when adding a new contract.
-
-## Trusted surface vs proofs
-
-* **Framework axioms:** `blake2bPersonal`, `ckbTxMessageAll`
-* **Sphincs axioms:** `sphincsVerify`, personalization via `configHash`
-* **Proved:** all theorems currently imported by `CkbTxFormal.lean` (no sorry)
-
-See `LIMITATIONS.md`.
-
-## Defaults
-
-* Lean 4.14, no Mathlib
-* Deployed pure-C sphincs path only for that instance
-* Public repo under gpBlockchain; do not force-push
+* **SphincsLock** — quantum-resistant lock; theorems unchanged in coverage.
+* **Skeleton** — AlwaysSuccess / AlwaysFail demos.

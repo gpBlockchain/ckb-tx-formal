@@ -8,65 +8,66 @@ description: >-
 ---
 # CKB contract formal verification
 
-Formalize a CKB lock or type script as a Lean 4 instance of the **CkbTxFormal** framework (generic transaction / cell / script-group model + `LockContract` / `TypeContract`). This is modeling and proving accept/reject theorems, not running the contract on a node.
+Formalize a CKB lock or type script as a Lean 4 instance of **CkbTxFormal**.
+This is modeling and proving accept/reject theorems on top of the framework’s
+**CKB base structures**, not running the contract on a node.
 
-Default framework repo: [gpBlockchain/ckb-tx-formal](https://github.com/gpBlockchain/ckb-tx-formal) (Lean 4.14, no Mathlib). Work on a clone; do not force-push unless the user asks.
+Default repo: [gpBlockchain/ckb-tx-formal](https://github.com/gpBlockchain/ckb-tx-formal) (Lean 4.14, no Mathlib). Work on a clone; never force-push unless asked.
 
 ## What the user sends
 
-Usage is one sentence they can copy to an agent, for example:
+One sentence is enough, e.g.:
 
-> 用 CkbTxFormal 对 <合约仓库或文档链接> 做形式化验证，按 ckb-contract-formal-verification 把它加成一个合约实例并跑通 check.sh
-
-No separate install step. If Lean 4.14 / elan is missing on the machine doing the work, install it as in the framework README, then continue.
+> 用 CkbTxFormal 对 <合约仓库或文档链接> 做形式化验证，按 ckb-contract-formal-verification 加成合约实例并跑通 check.sh
 
 ## Steps
 
-1. **Read the contract, do not invent rules.** Start from the contract source (C/Rust) and any official docs (error codes, args, witness layout, constraints). If docs and code disagree, follow the **code** and record the discrepancy. Never invent error codes or checks that are not in the source.
+1. **Read the contract, do not invent rules.** Prefer source (C/Rust) over docs for error codes and checks; record doc↔code mismatches.
 
-2. **Open or clone the framework** and add an instance under `CkbTxFormal/Contracts/<Name>/` (PascalCase name, e.g. `SphincsLock`, `Acp`). Look at:
-   - Full lock: `Contracts/SphincsLock/`
-   - Minimal hook-up: `Contracts/Skeleton/Unlock.lean` (AlwaysSuccess / AlwaysFail)
+2. **Use the CKB base model (framework) first.** Contract work sits on:
+   - `CkbTxFormal.Cell` — `Script`, `Cell`, `OutPoint`, `CellInput` (**`since`**)
+   - `CkbTxFormal.Header` — `Header`, `Epoch` (pack/unpack, `le`, `add`)
+   - `CkbTxFormal.Since` — RFC 0017 decode / `sinceSatisfied` / `txSinceValid` / `ChainContext`
+   - `CkbTxFormal.Transaction` — full tx fields, script groups, `capacityConserved`, **`Transaction.WellFormed`**
+   - `CkbTxFormal.Framework.Since` / `Framework.WellFormed` / `Framework.ScriptGroup` — generic theorems
+   - `CkbTxFormal.Contract` — `Verdict ε`, `ScriptContext`, `LockContract`, `TypeContract`
 
-3. **Define errors** in `Error.lean` under namespace `CkbTxFormal.Contracts.<Name>`:
-   - Contract-specific `inductive ErrorCode` (or another `ε`)
-   - `abbrev Result := Verdict ErrorCode`
-   - Do not put this contract's codes into the framework; `Verdict ε` is already parameterized.
+   **`since` is consensus, not a lock check.** Reuse `tx.sinceValid ctx` /
+   `Transaction.WellFormed` for base validity. Only add since logic inside a
+   contract instance if **that script’s source** reads `since` (rare).
 
-4. **Model** script `args`, cell data, and witness layouts as structures and predicates (see `SphincsLock/Multisig.lean`). Prefer an explicit parse of `WitnessArgs.lock` / `WitnessArgs.input_type` when the source does that. If you must start from a pre-parsed structure, say so in `LIMITATIONS.md` and still prove the checks that exist at that layer.
+3. **Clone / open the framework** and add `CkbTxFormal/Contracts/<Name>/`.
+   References: `Contracts/SphincsLock/` (full), `Contracts/Skeleton/` (minimal).
 
-5. **Implement** `Unlock.lean` (or a type-script equivalent):
-   - A decision function `unlock` (or `verify`) returning `Verdict ErrorCode`
-   - Package it as `def lockContract : LockContract ErrorCode where verify := …` (or `TypeContract`)
-   - Use `CkbTxFormal.Contract`: `ScriptContext` (`script`, `tx`), helpers `groupLockBytes?`, `firstGroupIndex?`, and `LockContract.run`
-   - Reuse framework modules: `Basic`, `Cell`, `Transaction` (lock/type groups, `capacityConserved`), `Crypto` (`blake2bPersonal`, `ckbTxMessageAll`)
-   - Contract-specific crypto (other schemes, personalization strings) stays in the instance, e.g. `Contracts/<Name>/Crypto.lean` — axiomatize verification, do **not** pretend to have proved cryptographic security.
+4. **Define errors** in `Error.lean`: contract-specific `ErrorCode`,
+   `abbrev Result := Verdict ErrorCode`.
 
-6. **Prove** accept/reject theorems under `Contracts/<Name>/Theorems/`:
-   - Each documented or source-level reject path should have a theorem naming the error
-   - At least one well-formed accept theorem (crypto may be an assumption/hypothesis)
-   - End theorems must have **no `sorry` / `admit`**. Unfinished work goes in `LIMITATIONS.md`, not as a claimed theorem.
-   - Generic script-group facts already live in `CkbTxFormal.Framework.ScriptGroup`; prove only what is new for this contract.
+5. **Model** args / cell data / witnesses as structures and predicates.
 
-7. **Wire and check.** Import the new modules from root `CkbTxFormal.lean`. Run:
-   ```bash
-   source "$HOME/.elan/env"   # if needed
-   ./scripts/check.sh          # sorry/admit scan + lake build
-   ```
-   Fix until it passes. If the user wants the work in the public repo, commit and push normally (never force-push unless they ask).
+6. **Implement** `Unlock.lean` (or type equivalent): decision function +
+   `LockContract` / `TypeContract`. Reuse framework crypto axioms
+   (`blake2bPersonal`, `ckbTxMessageAll`); put scheme-specific axioms in the
+   instance. Do not pretend to prove cryptographic security.
 
-8. **Report** in the user's language: what was modeled, which theorems were actually proved vs axiomatized, doc-vs-code mismatches, and leftover limitations. Do not imply the deployed binary was verified unless that was in scope and done.
+7. **Prove** accept/reject theorems under `Theorems/` with **no `sorry`/`admit`**.
+   Unfinished work → `LIMITATIONS.md`.
+
+8. **Wire** imports in root `CkbTxFormal.lean`. Run `./scripts/check.sh`.
+
+9. **Report** what was modeled, proved vs assumed, and limitations.
 
 ## Framework API (quick reference)
 
-- `Verdict ε` := `.accept` | `.reject err`
-- `ScriptContext` := `script` + `tx`
-- `LockContract ε` / `TypeContract ε` := `verify : ScriptContext → Verdict ε`
-- `LockContract.run c script tx`
-- Transaction helpers: `lockGroupIndices`, `typeGroupIndices`, `groupWitness?`, `groupLockBytes?`, `capacityConserved`
+| Symbol | Module |
+|--------|--------|
+| `Verdict ε`, `ScriptContext`, `LockContract`, `TypeContract` | `CkbTxFormal.Contract` |
+| `Epoch`, `Header` | `CkbTxFormal.Header` |
+| `decodeSince`, `sinceSatisfied`, `txSinceValid`, `ChainContext`, `InputCommitInfo` | `CkbTxFormal.Since` |
+| `Transaction`, `WellFormed`, `sinceValid`, `outputsDataLenOk`, `effectiveCellDeps` | `CkbTxFormal.Transaction` |
+| Script-group / since / well-formed theorems | `CkbTxFormal.Framework.*` |
 
-## Out of scope unless the user asks
+## Out of scope unless asked
 
-- Proving the hash or signature scheme itself (SPHINCS+, secp256k1, …)
-- Reproducible-build / binary-vs-source audits of a deployed code hash
-- Exploit PoCs, or running a full node regression in place of proofs
+- Proving hash/signature schemes themselves
+- Binary↔source reproducible builds
+- Exploit PoCs / substituting proofs with full-node regression
