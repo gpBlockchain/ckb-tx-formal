@@ -1,4 +1,4 @@
-import CkbTxFormal.SphincsLock.Unlock
+import CkbTxFormal.Contracts.SphincsLock.Unlock
 
 /-!
 # Acceptance theorem
@@ -7,7 +7,7 @@ A well-formed spend with valid (axiomatized) signatures is accepted.
 SPHINCS+ correctness itself is assumed via `UnlockInput.allSigsValid`.
 -/
 
-namespace CkbTxFormal.SphincsLock
+namespace CkbTxFormal.Contracts.SphincsLock
 
 structure WellFormedSpend (i : UnlockInput) where
   args_ok : argsLenOk i.script.args = true
@@ -66,4 +66,4 @@ theorem reject_leaf_verify
   have hns : ¬ (w.sigCount ≠ w.header.m) := by simp [hsig]
   simp [hargs, hw, hh, hne, hns, hfirst, hparam, hhash, hmsg, hbad]
 
-end CkbTxFormal.SphincsLock
+end CkbTxFormal.Contracts.SphincsLock

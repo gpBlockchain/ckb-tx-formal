@@ -2,19 +2,22 @@ import CkbTxFormal.Basic
 import CkbTxFormal.Cell
 import CkbTxFormal.Transaction
 import CkbTxFormal.Crypto
-import CkbTxFormal.SphincsLock.Error
-import CkbTxFormal.SphincsLock.ParamId
-import CkbTxFormal.SphincsLock.Multisig
-import CkbTxFormal.SphincsLock.Unlock
-import CkbTxFormal.Theorems.Header
-import CkbTxFormal.Theorems.Args
-import CkbTxFormal.Theorems.Witness
-import CkbTxFormal.Theorems.Accept
-import CkbTxFormal.Theorems.ScriptGroup
+import CkbTxFormal.Contract
+import CkbTxFormal.Framework.ScriptGroup
+import CkbTxFormal.Contracts.SphincsLock.Error
+import CkbTxFormal.Contracts.SphincsLock.ParamId
+import CkbTxFormal.Contracts.SphincsLock.Crypto
+import CkbTxFormal.Contracts.SphincsLock.Multisig
+import CkbTxFormal.Contracts.SphincsLock.Unlock
+import CkbTxFormal.Contracts.SphincsLock.Theorems.Header
+import CkbTxFormal.Contracts.SphincsLock.Theorems.Args
+import CkbTxFormal.Contracts.SphincsLock.Theorems.Witness
+import CkbTxFormal.Contracts.SphincsLock.Theorems.Accept
+import CkbTxFormal.Contracts.Skeleton.Unlock
 
 /-!
-# CkbTxFormal — formal model of the CKB tx model for sphincs_lock
+# CkbTxFormal — generic CKB contract formal-verification framework
 
-Statement layer + proved unlock constraints for
-`nervosnetwork/quantum-resistant-lock-script` (community id `sphincs_lock`).
+Framework (tx model, script groups, `LockContract` / `TypeContract`) plus
+contract instances under `CkbTxFormal.Contracts.*`.
 -/

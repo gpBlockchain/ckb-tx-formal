@@ -1,11 +1,10 @@
 import CkbTxFormal.Transaction
 
 /-!
-# Script-group theorems for the CKB transaction model
+# Generic script-group theorems
 
-Facts the lock relies on: grouping by equal lock script, and that
-unlock reads the witness at the first group input index
-(community-scripts / docs/advanced.md).
+Lock- and type-agnostic facts: `sameGroup` is an equivalence on scripts,
+and group witnesses are read at the first group input index.
 -/
 
 namespace CkbTxFormal
@@ -47,5 +46,30 @@ theorem firstGroupIndex_mem_of_nonempty
     (h : tx.lockGroupIndices script = x :: xs) :
     tx.firstGroupIndex? script = some x ∧ x ∈ tx.lockGroupIndices script := by
   simp [Transaction.firstGroupIndex?, h]
+
+theorem typeGroupWitness_none_of_empty (tx : Transaction) (script : Script)
+    (h : tx.typeGroupIndices script = []) :
+    tx.typeGroupWitness? script = none := by
+  simp [Transaction.typeGroupWitness?, Transaction.firstTypeGroupIndex?, h]
+
+theorem typeGroupWitness_at_first_index
+    (tx : Transaction) (script : Script) (i : Nat)
+    (hf : tx.firstTypeGroupIndex? script = some i) :
+    tx.typeGroupWitness? script = tx.witnesses[i]? := by
+  simp [Transaction.typeGroupWitness?, hf]
+
+theorem firstTypeGroupIndex_mem_of_nonempty
+    (tx : Transaction) (script : Script) (x : Nat) (xs : List Nat)
+    (h : tx.typeGroupIndices script = x :: xs) :
+    tx.firstTypeGroupIndex? script = some x ∧
+      x ∈ tx.typeGroupIndices script := by
+  simp [Transaction.firstTypeGroupIndex?, h]
+
+/-- Empty tx has conserved capacity (0 ≤ 0). -/
+theorem capacityConserved_empty :
+    ({ inputs := [], outputs := [], inputCells := [], witnesses := [] } :
+      Transaction).capacityConserved := by
+  simp [Transaction.capacityConserved, Transaction.inputsCapacityNat,
+        Transaction.outputsCapacityNat]
 
 end CkbTxFormal

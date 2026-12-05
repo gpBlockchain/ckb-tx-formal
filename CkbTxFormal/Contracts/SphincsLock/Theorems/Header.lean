@@ -1,10 +1,10 @@
-import CkbTxFormal.SphincsLock.Unlock
+import CkbTxFormal.Contracts.SphincsLock.Unlock
 
 /-!
 # Header encoding theorems (error **103 ENCODING**)
 -/
 
-namespace CkbTxFormal.SphincsLock
+namespace CkbTxFormal.Contracts.SphincsLock
 
 theorem reject_S_ne_reserved (i : UnlockInput) (w : WitnessLock)
     (hw : i.witnessLock = some w)
@@ -93,4 +93,4 @@ theorem check_none_iff_valid (h : MultisigHeader) :
   · intro hc; exact ⟨valid_of_check_none h hc⟩
   · intro ⟨v⟩; exact check_none_of_valid h v
 
-end CkbTxFormal.SphincsLock
+end CkbTxFormal.Contracts.SphincsLock

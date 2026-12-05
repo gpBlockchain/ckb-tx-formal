@@ -1,10 +1,10 @@
-import CkbTxFormal.SphincsLock.Unlock
+import CkbTxFormal.Contracts.SphincsLock.Unlock
 
 /-!
 # Script args theorems (error 104 / 105)
 -/
 
-namespace CkbTxFormal.SphincsLock
+namespace CkbTxFormal.Contracts.SphincsLock
 
 theorem reject_args_len (i : UnlockInput)
     (h : argsLenOk i.script.args = false) :
@@ -32,4 +32,4 @@ theorem reject_multisig_hash
   have hns : ¬ (w.sigCount ≠ w.header.m) := by simp [hsig]
   simp [hargs, hw, hh, hne, hns, hfirst, hparam, hmismatch]
 
-end CkbTxFormal.SphincsLock
+end CkbTxFormal.Contracts.SphincsLock

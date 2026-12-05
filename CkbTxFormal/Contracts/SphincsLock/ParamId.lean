@@ -27,7 +27,7 @@ Flag layout (`ckb-sphincsplus-common.h`):
 * `MULTISIG_FLAG_TO_PARAM_ID(flag) = flag >> 1`
 -/
 
-namespace CkbTxFormal.SphincsLock
+namespace CkbTxFormal.Contracts.SphincsLock
 
 /-- Supported param IDs are exactly `{48,…,59}`. -/
 def isValidParamId (id : Nat) : Bool :=
@@ -87,4 +87,4 @@ theorem flagToParamId_0x6b : flagToParamId 0x6b = 53 := by native_decide
 theorem hasSignature_0x6a : hasSignature 0x6a = false := by native_decide
 theorem hasSignature_0x6b : hasSignature 0x6b = true := by native_decide
 
-end CkbTxFormal.SphincsLock
+end CkbTxFormal.Contracts.SphincsLock

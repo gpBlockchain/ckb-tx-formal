@@ -1,35 +1,36 @@
 # CkbTxFormal
 
-Lean 4 formal model of the **CKB transaction / cell / script-group model** as
-required by **`sphincs_lock`**
-([nervosnetwork/quantum-resistant-lock-script](https://github.com/nervosnetwork/quantum-resistant-lock-script),
-community-scripts id [`sphincs_lock`](https://retricsu.github.io/community-scripts/sphincs_lock.md)).
+**Generic Lean 4 formal-verification framework for CKB (Nervos) contracts**, with
+contract instances under `CkbTxFormal/Contracts/`.
 
-Built for Guopeng / Acceptance Team — Statement layer + checkable theorems,
-crypto assumed (no pretend SPHINCS+ security proof).
+* **Framework** — transaction / cell / script-group model, polymorphic
+  `LockContract` / `TypeContract`, shared Blake2b & `CKB_TX_MESSAGE_ALL` axioms.
+* **Instances** — `Contracts/SphincsLock` (production SPHINCS+ lock) and
+  `Contracts/Skeleton` (AlwaysSuccess / AlwaysFail toys).
+
+Repo: https://github.com/gpBlockchain/ckb-tx-formal
 
 ## 中文说明
 
-本仓库用 Lean 4 把 CKB 交易模型（Cell / Script / Script Group / Witness）以及
-`sphincs_lock`（SPHINCS+ / SLH-DSA 多签锁）的**文档化约束与错误码**建成可
-`lake build` 的形式化工程：
+这是面向 **CKB 合约** 的通用形式化验证框架（Lean 4），不是只服务某一个锁：
 
-* **已证明**：错误的 header / args 长度 / witness 结构 / 配置哈希会导致文档中的
-  拒绝码（103 / 104 / 106 / 105 等）；结构正确且签名假设有效时接受。
-* **未证明（公理）**：Blake2b、SPHINCS+ 验签、`CKB_TX_MESSAGE_ALL` 的具体字节编排。
-* 详见 `LIMITATIONS.md`。
+* 框架层：Cell / Script / Transaction、lock & type script group、通用
+  `Verdict ε` / `LockContract ε` 接口。
+* 实例层：`sphincs_lock` 把文档与 C 源码中的约束、错误码 101–111 建成可证明的
+  Statement；另有 AlwaysSuccess / AlwaysFail 演示如何挂接接口。
+* 加密（Blake2b、SPHINCS+ 验签等）为公理，不假装证明后量子安全性。
+* 新增合约：按下方 “How to add a new contract” 在 `Contracts/<Name>/` 实现即可。
 
 ## Check / build
 
 ```bash
-# once: install elan + Lean 4.14 (see lean-toolchain)
 curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
   | sh -s -- -y --default-toolchain leanprover/lean4:v4.14.0
 source "$HOME/.elan/env"
 
 git clone https://github.com/gpBlockchain/ckb-tx-formal.git
 cd ckb-tx-formal
-./scripts/check.sh
+./scripts/check.sh    # sorry/admit scan + lake build
 # or: lake build
 ```
 
@@ -39,96 +40,136 @@ Toolchain: `leanprover/lean4:v4.14.0` (no Mathlib).
 
 ```
 CkbTxFormal/
-  Basic.lean              Bytes, Hash32, HashType, Capacity
-  Cell.lean               Script, Cell, OutPoint, CellInput
-  Transaction.lean        Transaction, WitnessArgs, lock script groups
-  Crypto.lean             Trusted axioms (blake2b, message-all, sphincsVerify)
-  SphincsLock/
-    Error.lean            Error codes 101–111 (from ckb-sphincsplus-common.h)
-    ParamId.lean          Param IDs 48–59 + pk/sig sizes (FIPS 205 / sizes.rs)
-    Multisig.lean         S/R/M/N header, PWOS, config hash bytes
-    Unlock.lean           Statement-level unlock decision procedure
-  Theorems/
-    Header.lean           Reject 103 on bad S/R/M/N; check ↔ Valid
-    Args.lean             Reject 104 / 105
-    Witness.lean          Reject 106 (missing lock, N/M/R/param/lens)
-    Accept.lean           Well-formed + valid sigs → Accept; 102 / 111
-    ScriptGroup.lean      sameGroup refl/symm/trans; first-index witness
+  Basic.lean                 Bytes, Hash32, HashType, Capacity
+  Cell.lean                  Script, Cell, OutPoint, CellInput
+  Transaction.lean           Tx, WitnessArgs, lock/type groups, capacity sums
+  Crypto.lean                Shared axioms: blake2bPersonal, ckbTxMessageAll
+  Contract.lean              Verdict ε, ScriptContext, LockContract, TypeContract
+  Framework/
+    ScriptGroup.lean         sameGroup + first-index witness theorems (generic)
+  Contracts/
+    SphincsLock/
+      Error.lean             ErrorCode 101–111; abbrev Result := Verdict ErrorCode
+      ParamId.lean           Param IDs 48–59, pk/sig sizes, flag helpers
+      Crypto.lean            ckb-sphincs+-sct/msg, configHash, sphincsVerify
+      Multisig.lean          S/R/M/N, PWOS, WitnessLock
+      Unlock.lean            unlock, lockContract
+      Theorems/              Header, Args, Witness, Accept (no sorry)
+    Skeleton/
+      Unlock.lean            AlwaysSuccess / AlwaysFail + tiny theorems
 ```
 
-## What is modeled
+## Framework API (for agents / new contracts)
 
-### CKB tx model (lock-relevant)
+| Piece | Module | Role |
+|-------|--------|------|
+| Bytes / Hash32 | `CkbTxFormal.Basic` | Byte strings, 32-byte digests |
+| Script / Cell | `CkbTxFormal.Cell` | `Script.sameGroup`, capacity, lock/type |
+| Transaction | `CkbTxFormal.Transaction` | inputs, `inputCells`, witnesses, deps; `lockGroupIndices`, `typeGroupIndices`, `groupLockBytes?`, `capacityConserved` |
+| Shared crypto | `CkbTxFormal.Crypto` | `blake2bPersonal`, `ckbTxMessageAll` |
+| Contract API | `CkbTxFormal.Contract` | see below |
+| Generic theorems | `CkbTxFormal.Framework.ScriptGroup` | `sameGroup` refl/symm/trans; first-index lock/type witness lemmas |
 
-* Cell: `capacity`, `lock`, optional `type`, `data`
-* Script: `code_hash`, `hash_type`, `args`
-* Transaction: inputs, resolved `inputCells`, outputs, witnesses, cell/header deps
-* **Lock script group**: inputs with `Script.sameGroup`; unlock reads
-  `WitnessArgs.lock` at the **first group input index**
-  (matches docs/advanced.md and sphincs_lock.md)
+### `CkbTxFormal.Contract`
 
-### sphincs_lock constraints (from docs + C)
+```lean
+inductive Verdict (ε : Type) where
+  | accept
+  | reject (err : ε)
+
+structure ScriptContext where
+  script : Script
+  tx : Transaction
+
+structure LockContract (ε : Type) where
+  verify : ScriptContext → Verdict ε
+
+structure TypeContract (ε : Type) where
+  verify : ScriptContext → Verdict ε
+
+def LockContract.run (c : LockContract ε) (script : Script) (tx : Transaction) : Verdict ε
+```
+
+Helpers on context: `ScriptContext.groupLockBytes?`, `ScriptContext.firstGroupIndex?`.
+
+Error codes are **per contract** (`ε`). The framework never hardcodes 101–111.
+
+## How to add a new contract
+
+### English recipe
+
+1. **Create a folder** `CkbTxFormal/Contracts/<Name>/` (e.g. `Acp`, `Xudt`).
+2. **Define errors** in `Error.lean` under namespace
+   `CkbTxFormal.Contracts.<Name>`:
+   - `inductive ErrorCode` (or any `ε`)
+   - `abbrev Result := Verdict ErrorCode`
+3. **Model** args / cell data / witness layouts as structures + predicates
+   (see `SphincsLock/Multisig.lean` for a full example, or `Skeleton` for minimal).
+4. **Implement unlock** in `Unlock.lean`:
+   - A decision function `unlock : … → Verdict ErrorCode` (or `Result`)
+   - Optionally package it as
+     `def lockContract : LockContract ErrorCode where verify := …`
+     using `ScriptContext` (`ctx.script`, `ctx.tx`, `ctx.groupLockBytes?`).
+5. **Prove** reject/accept theorems under `Contracts/<Name>/Theorems/` with
+   **no `sorry`/`admit`** in end theorems (list unfinished work in
+   `LIMITATIONS.md` instead).
+6. **Import** the new modules from root `CkbTxFormal.lean`.
+7. **Run** `./scripts/check.sh`.
+
+Contract-specific crypto (non-Blake2b schemes, personalization strings) goes
+under the instance (e.g. `SphincsLock/Crypto.lean`), not in the framework
+`Crypto.lean`.
+
+### 中文步骤（简）
+
+1. 新建 `CkbTxFormal/Contracts/<名字>/`
+2. `Error.lean`：合约自己的错误码，`abbrev Result := Verdict ErrorCode`
+3. 把 args / witness / 约束建成结构和谓词
+4. `Unlock.lean`：写出 `unlock`，需要时包成 `LockContract`
+5. `Theorems/` 里证明拒绝/接受；禁止用 `sorry` 冒充完成
+6. 根模块 `CkbTxFormal.lean` 加上 import
+7. 跑 `./scripts/check.sh`
+
+参考实例：
+
+* 完整锁：`Contracts/SphincsLock/`
+* 最小挂接：`Contracts/Skeleton/Unlock.lean`
+
+## Instance: sphincs_lock
+
+Models
+[sphincs_lock](https://retricsu.github.io/community-scripts/sphincs_lock.md) /
+[quantum-resistant-lock-script](https://github.com/nervosnetwork/quantum-resistant-lock-script).
 
 | Check | Error |
 |-------|-------|
-| `args` length ≠ 32 | **104** `ARGS` |
-| Missing / empty group `WitnessArgs.lock` | **106** `WITNESS` |
-| Header: `S≠0x80`, `N=0`, `M=0`, `M>N`, `R>M` | **103** `ENCODING` |
-| PWOS count ≠ N; sig count ≠ M; first R unsigned; bad param/lens; leftover | **106** `WITNESS` |
-| `blake2b("ckb-sphincs+-sct", config) ≠ args` | **105** `MULTISIG_HASH` |
-| `CKB_TX_MESSAGE_ALL` failure | **102** `MESSAGE` |
-| Leaf signature failure | **111** `LEAF_VERIFY` (also **107** `VERIFY` in C leaf path) |
+| args length ≠ 32 | **104** ARGS |
+| missing WitnessArgs.lock | **106** WITNESS |
+| bad S/R/M/N header | **103** ENCODING |
+| PWOS / N / M / R / param / lengths | **106** WITNESS |
+| config hash ≠ args | **105** MULTISIG_HASH |
+| message-all failure | **102** MESSAGE |
+| leaf sig failure | **111** LEAF_VERIFY |
 
-Personalization strings (from `ckb-sphincsplus-common.h`):
+**Proved** (under `Contracts/SphincsLock/Theorems/`): header/args/witness rejects,
+`unlock_accepts_well_formed`, message/leaf rejects, plus framework script-group
+lemmas. **Assumed:** Blake2b, SPHINCS+ verify, concrete message-all bytes.
 
-* `"ckb-sphincs+-sct"` — multisig configuration → script args
-* `"ckb-sphincs+-msg"` — signing message
+## Instance: Skeleton
 
-Param IDs **48–59** and sizes match `ckb-fips205-utils` / generated `sizes.rs`.
+`alwaysSuccess` / `alwaysFail` implement `LockContract` directly; theorems are
+`rfl`. Use as a template when adding a new contract.
 
 ## Trusted surface vs proofs
 
-* **Trusted (axioms)**: `blake2bPersonal`, `ckbTxMessageAll`, `sphincsVerify`
-* **Proved (no `sorry`)**: see `CkbTxFormal/Theorems/*`
-  - `reject_S_ne_reserved`, `reject_N_zero`, `reject_M_zero`, `reject_M_gt_N`, `reject_R_gt_M`
-  - `check_none_iff_valid`
-  - `reject_args_len`, `reject_multisig_hash`
-  - `reject_missing_witness`, `reject_entry_count_ne_N`, `reject_sig_count_ne_M`,
-    `reject_first_R_unsigned`, `reject_bad_params_or_lens`
-  - `unlock_accepts_well_formed`, `reject_message`, `reject_leaf_verify`
-  - script-group `sameGroup` equivalence + first-index witness lemmas
+* **Framework axioms:** `blake2bPersonal`, `ckbTxMessageAll`
+* **Sphincs axioms:** `sphincsVerify`, personalization via `configHash`
+* **Proved:** all theorems currently imported by `CkbTxFormal.lean` (no sorry)
 
-## Doc vs code
-
-Sources consulted:
-
-1. https://retricsu.github.io/community-scripts/sphincs_lock.md
-2. https://retricsu.github.io/community-scripts/llms.txt
-3. Repo `contracts/c-sphincs-all-in-one-lock/ckb-sphincsplus-{common.h,root-lock.c}`
-4. `docs/advanced.md`, `crates/ckb-fips205-utils/src/lib.rs`
-
-Observed notes:
-
-* Community-scripts lists error names matching the C enum **101–111**; the model
-  uses those numeric codes.
-* Docs say signature failures map to **102 / 107 / 111**; the root lock surfaces
-  message-all as **102**, leaf IPC failure as **111**, and leaf verify paths as
-  **107**. Our Statement layer distinguishes `message` vs `leafVerify` via
-  `UnlockInput` flags (parsing/IPC collapsed).
-* Docs mark binary-vs-source as **unverified** for the deployed mainnet hash;
-  this project models the **source** behavior, not a binary audit.
-* When docs and C disagree on which failure is raised first, the model follows
-  the **C** control flow in `multisig_preliminary_check` / `main`.
-
-## Suggested next proofs
-
-1. Byte-level parser from raw `WitnessArgs.lock` → `WitnessLock` with leftover ⇒ 106
-2. Relate `WitnessLock.configBytes` to the C blake2b update order (sign_flag cleared)
-3. Multisig 2-of-3 / require_first_n scenario lemmas with concrete headers
-4. Optional: wire a concrete (axiomatized) `sphincsVerify` fold into `allSigsValid`
+See `LIMITATIONS.md`.
 
 ## Defaults
 
 * Lean 4.14, no Mathlib
-* Only the deployed pure-C lock path (`c-sphincs-all-in-one-lock`)
-* Lock-script source of truth: [nervosnetwork/quantum-resistant-lock-script](https://github.com/nervosnetwork/quantum-resistant-lock-script) (not vendored here)
+* Deployed pure-C sphincs path only for that instance
+* Public repo under gpBlockchain; do not force-push

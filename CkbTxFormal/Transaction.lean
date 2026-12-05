@@ -1,23 +1,19 @@
 import CkbTxFormal.Cell
 
 /-!
-# CKB transaction and script-group model
+# CKB transaction and script-group model (framework)
 
-Models the parts of a CKB transaction that `sphincs_lock` relies on:
+Contract-agnostic model of a CKB transaction:
 
 * inputs / outputs / cell_deps / header_deps / witnesses
-* lock script groups: all inputs whose lock script is equal form a group;
-  the first witness of that group (same index as the first grouped input)
-  must carry `WitnessArgs.lock` for the unlock path.
-
-References:
-* community-scripts `sphincs_lock.md` — “first group witness is WitnessArgs with non-empty lock”
-* docs/advanced.md — WitnessArgs.lock layout
+* **lock** script groups and **type** script groups
+* first-index group witness / `WitnessArgs` helpers
+* capacity aggregates (fee = inputs − outputs; not enforced by every lock)
 -/
 
 namespace CkbTxFormal
 
-/-- Molecule `WitnessArgs` fields of interest to a lock. -/
+/-- Molecule `WitnessArgs` fields of interest to lock/type scripts. -/
 structure WitnessArgs where
   lock       : Option Bytes := none
   inputType  : Option Bytes := none
@@ -40,7 +36,7 @@ structure CellDep where
   depType  : DepType := .code
   deriving Repr
 
-/-- Abstract CKB transaction sufficient for lock-script reasoning. -/
+/-- Abstract CKB transaction sufficient for script reasoning. -/
 structure Transaction where
   inputs      : List CellInput
   outputs     : List CellOutput
@@ -52,7 +48,7 @@ structure Transaction where
   outputsData : List Bytes := []
   deriving Repr
 
-/-- Well-formedness of a tx for lock verification: each input has a resolved cell. -/
+/-- Well-formedness: each input has a resolved cell. -/
 def Transaction.inputsResolved (tx : Transaction) : Prop :=
   tx.inputs.length = tx.inputCells.length
 
@@ -60,17 +56,34 @@ def Transaction.inputsResolved (tx : Transaction) : Prop :=
 def Transaction.indexedInputs (tx : Transaction) : List (Nat × Cell) :=
   List.enum tx.inputCells
 
-/-- Indices of inputs whose lock belongs to the same script group as `script`. -/
+/-- Indices of inputs whose **lock** belongs to the same script group. -/
 def Transaction.lockGroupIndices (tx : Transaction) (script : Script) : List Nat :=
   (tx.indexedInputs.filter (fun (_, c) => c.lock.sameGroup script)).map (·.1)
 
-/-- The first input index in the lock script group. -/
+/-- Indices of inputs whose **type** belongs to the same script group. -/
+def Transaction.typeGroupIndices (tx : Transaction) (script : Script) : List Nat :=
+  (tx.indexedInputs.filter fun (_, c) =>
+    match c.typeScript with
+    | some t => t.sameGroup script
+    | none => false).map (·.1)
+
+/-- First input index in a lock script group. -/
 def Transaction.firstGroupIndex? (tx : Transaction) (script : Script) : Option Nat :=
   (tx.lockGroupIndices script).head?
 
-/-- Witness used by a lock group: witness at the same index as the first grouped input. -/
+/-- First input index in a type script group. -/
+def Transaction.firstTypeGroupIndex? (tx : Transaction) (script : Script) : Option Nat :=
+  (tx.typeGroupIndices script).head?
+
+/-- Witness used by a lock group: witness at the first grouped input index. -/
 def Transaction.groupWitness? (tx : Transaction) (script : Script) : Option Witness :=
   match tx.firstGroupIndex? script with
+  | none => none
+  | some i => tx.witnesses[i]?
+
+/-- Witness used by a type group (same first-index convention). -/
+def Transaction.typeGroupWitness? (tx : Transaction) (script : Script) : Option Witness :=
+  match tx.firstTypeGroupIndex? script with
   | none => none
   | some i => tx.witnesses[i]?
 
@@ -79,5 +92,23 @@ def Transaction.groupLockBytes? (tx : Transaction) (script : Script) : Option By
   match tx.groupWitness? script with
   | none => none
   | some w => w.args.lock
+
+/-- Extract `WitnessArgs.inputType` for a type script group. -/
+def Transaction.groupInputTypeBytes? (tx : Transaction) (script : Script) : Option Bytes :=
+  match tx.typeGroupWitness? script with
+  | none => none
+  | some w => w.args.inputType
+
+/-- Sum of input cell capacities as `Nat`. -/
+def Transaction.inputsCapacityNat (tx : Transaction) : Nat :=
+  tx.inputCells.foldl (fun acc c => acc + c.capacity.toNat) 0
+
+/-- Sum of output cell capacities as `Nat`. -/
+def Transaction.outputsCapacityNat (tx : Transaction) : Nat :=
+  tx.outputs.foldl (fun acc c => acc + c.capacity.toNat) 0
+
+/-- CKB fee non-negativity: outputs capacity ≤ inputs capacity. -/
+def Transaction.capacityConserved (tx : Transaction) : Prop :=
+  tx.outputsCapacityNat ≤ tx.inputsCapacityNat
 
 end CkbTxFormal

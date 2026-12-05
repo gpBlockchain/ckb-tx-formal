@@ -1,10 +1,10 @@
-import CkbTxFormal.SphincsLock.Unlock
+import CkbTxFormal.Contracts.SphincsLock.Unlock
 
 /-!
 # Witness / PWOS theorems (error 106)
 -/
 
-namespace CkbTxFormal.SphincsLock
+namespace CkbTxFormal.Contracts.SphincsLock
 
 theorem reject_missing_witness (i : UnlockInput)
     (hargs : argsLenOk i.script.args = true)
@@ -64,4 +64,4 @@ theorem reject_bad_params_or_lens
   have hns : ¬ (w.sigCount ≠ w.header.m) := by simp [hsig]
   simp [hargs, hw, hh, hne, hns, hfirst, hparam]
 
-end CkbTxFormal.SphincsLock
+end CkbTxFormal.Contracts.SphincsLock
