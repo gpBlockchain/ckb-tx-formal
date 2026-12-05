@@ -34,18 +34,15 @@ Toolchain: `leanprover/lean4:v4.14.0` (no Mathlib).
 
 ```
 CkbTxFormal/
-  Basic.lean / Cell.lean     Bytes, Hash32, Script, Cell, OutPoint, CellInput.since
-  Header.lean                Header, Epoch (pack/unpack, le, add)
-  Since.lean                 RFC 0017 flags, decode, sinceSatisfied, txSinceValid
-  Transaction.lean           version, deps, inputs/outputs/outputs_data, witnesses,
-                             script groups, capacity, WellFormed
-  Crypto.lean / Contract.lean
-  Framework/
-    ScriptGroup.lean         sameGroup + first-index witness theorems
-    Since.lean               since decode / absolute+relative block theorems
-    WellFormed.lean          empty tx WellFormed; outputs_data length; commit len
-  Contracts/SphincsLock/ …   production SPHINCS+ lock instance
-  Contracts/Skeleton/ …      AlwaysSuccess / AlwaysFail
+  Basic.lean / Cell.lean
+  Header.lean              Epoch, Header, MEDIAN_TIME_BLOCK_COUNT=37, median*
+  Since.lean               RFC 0017 + ChainContext.fromTipAndCommits
+  Capacity.lean            occupiedBytes / capacitySufficient
+  DepGroup.lean            expandCellDeps (post-decode OutPointVec)
+  Dao.lean                 RFC 0023 structural deposit/withdraw + compensation
+  Transaction.lean         WellFormed (incl. occupied + since)
+  Framework/{ScriptGroup,Since,Median,WellFormed}.lean
+  Contracts/SphincsLock/ … Contracts/Skeleton/ …
 skills/ckb-contract-formal-verification/SKILL.md
 ```
 
@@ -70,10 +67,11 @@ Constants and checks follow CKB / RFC 0017:
   (`targetBlockNumber` = tip+1, `targetEpoch`, precomputed `targetMedianTime`,
   per-input `InputCommitInfo`)
 
-**Proved (block metric + decode):** zero ok; reserved/metric-11 invalid;
-absolute block gt/le target; relative immature/mature; empty tx since;
-commit-length mismatch rejected. Epoch/timestamp paths are implemented in
-`sinceSatisfied`; see LIMITATIONS for median-window and dep_group gaps.
+**Proved:** since decode + absolute/relative **block**; epoch `add?` /
+normalize / create; **37-block median** helpers; dep_group expand
+empty/missing/members; occupied capacity examples; empty `WellFormed`.
+Timestamp since uses computed or supplied median. See LIMITATIONS for
+molecule decode and DAO AR formula.
 
 ## How to add a new contract
 

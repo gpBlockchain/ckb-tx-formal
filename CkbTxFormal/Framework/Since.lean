@@ -3,13 +3,9 @@ import CkbTxFormal.Transaction
 
 /-!
 # Since theorems (RFC 0017)
-
-Proved facts about decoding and absolute/relative block-number since.
 -/
 
 namespace CkbTxFormal
-
-def epoch0 : Epoch := { number := 0, index := 0, length := 1 }
 
 def commit0 : InputCommitInfo :=
   { blockNumber := 0, epoch := epoch0, timestamp := 0 }
@@ -47,15 +43,13 @@ theorem absolute_block_le_target_accepted :
   native_decide
 
 theorem relative_block_immature_rejected :
-    let commit : InputCommitInfo :=
-      { blockNumber := 10, epoch := epoch0, timestamp := 0 }
-    sinceSatisfied (sinceRelativeBlock 10) (ctxBlock 15) commit = false := by
+    sinceSatisfied (sinceRelativeBlock 10) (ctxBlock 15)
+      { blockNumber := 10, epoch := epoch0, timestamp := 0 } = false := by
   native_decide
 
 theorem relative_block_mature_accepted :
-    let commit : InputCommitInfo :=
-      { blockNumber := 10, epoch := epoch0, timestamp := 0 }
-    sinceSatisfied (sinceRelativeBlock 10) (ctxBlock 20) commit = true := by
+    sinceSatisfied (sinceRelativeBlock 10) (ctxBlock 20)
+      { blockNumber := 10, epoch := epoch0, timestamp := 0 } = true := by
   native_decide
 
 theorem flags_valid_zero : sinceFlagsValid 0 = true := by native_decide
@@ -68,6 +62,29 @@ theorem epoch_unpack_pack_roundtrip_small :
 theorem epoch_le_refl_norm :
     Epoch.le { number := 5, index := 0, length := 1 }
              { number := 5, index := 0, length := 1 } = true := by
+  native_decide
+
+theorem epoch_add_simple :
+    Epoch.add? { number := 1, index := 0, length := 1 }
+               { number := 2, index := 0, length := 1 } =
+      some { number := 3, index := 0, length := 1 } := by
+  native_decide
+
+theorem epoch_add_fraction_carry :
+    Epoch.add? { number := 0, index := 1, length := 2 }
+               { number := 0, index := 1, length := 2 } =
+      some { number := 1, index := 0, length := 1 } := by
+  native_decide
+
+theorem epoch_normalize_zero_length :
+    Epoch.normalize { number := 7, index := 0, length := 0 } =
+      { number := 7, index := 0, length := 1 } := rfl
+
+theorem epoch_create_rejects_index_ge_length :
+    Epoch.create 1 5 5 = none := by native_decide
+
+theorem epoch_create_ok :
+    Epoch.create 1 2 5 = some { number := 1, index := 2, length := 5 } := by
   native_decide
 
 end CkbTxFormal

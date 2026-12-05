@@ -20,10 +20,14 @@ theorem empty_capacityConserved : emptyTx.capacityConserved := by
 theorem empty_sinceValid : emptyTx.sinceValid (ctxBlock 0) = true := by
   simp [Transaction.sinceValid, emptyTx, ctxBlock, txSinceValid, epoch0]
 
+theorem empty_outputsOccupiedOk : emptyTx.outputsOccupiedOk = true := by
+  simp [Transaction.outputsOccupiedOk, outputsCapacitySufficient, emptyTx]
+
 theorem empty_wellFormed : Transaction.WellFormed emptyTx (ctxBlock 0) where
   inputs_resolved := by simp [Transaction.inputsResolved, emptyTx]
   outputs_data_len := empty_outputsDataLenOk
   capacity_ok := empty_capacityConserved
+  occupied_ok := empty_outputsOccupiedOk
   since_ok := empty_sinceValid
 
 theorem outputsDataLen_mismatch (c : Cell) :

@@ -26,9 +26,10 @@ One sentence is enough, e.g.:
 
 2. **Use the CKB base model (framework) first.** Contract work sits on:
    - `CkbTxFormal.Cell` — `Script`, `Cell`, `OutPoint`, `CellInput` (**`since`**)
-   - `CkbTxFormal.Header` — `Header`, `Epoch` (pack/unpack, `le`, `add`)
+   - `CkbTxFormal.Header` — `Header`, `Epoch` (`add?`, bounds), **37-block median**
    - `CkbTxFormal.Since` — RFC 0017 decode / `sinceSatisfied` / `txSinceValid` / `ChainContext`
-   - `CkbTxFormal.Transaction` — full tx fields, script groups, `capacityConserved`, **`Transaction.WellFormed`**
+   - `CkbTxFormal.Capacity` / `DepGroup` / `Dao` — occupied capacity, dep_group expand, DAO structure
+   - `CkbTxFormal.Transaction` — full tx fields, script groups, **`Transaction.WellFormed`** (occupied + since)
    - `CkbTxFormal.Framework.Since` / `Framework.WellFormed` / `Framework.ScriptGroup` — generic theorems
    - `CkbTxFormal.Contract` — `Verdict ε`, `ScriptContext`, `LockContract`, `TypeContract`
 
@@ -61,10 +62,17 @@ One sentence is enough, e.g.:
 | Symbol | Module |
 |--------|--------|
 | `Verdict ε`, `ScriptContext`, `LockContract`, `TypeContract` | `CkbTxFormal.Contract` |
-| `Epoch`, `Header` | `CkbTxFormal.Header` |
-| `decodeSince`, `sinceSatisfied`, `txSinceValid`, `ChainContext`, `InputCommitInfo` | `CkbTxFormal.Since` |
-| `Transaction`, `WellFormed`, `sinceValid`, `outputsDataLenOk`, `effectiveCellDeps` | `CkbTxFormal.Transaction` |
-| Script-group / since / well-formed theorems | `CkbTxFormal.Framework.*` |
+| `Epoch`, `Header`, `MEDIAN_TIME_BLOCK_COUNT`, `medianTimestamp`, `medianTimeFromHeaders` | `CkbTxFormal.Header` |
+| `decodeSince`, `sinceSatisfied`, `txSinceValid`, `ChainContext`, `fromTipAndCommits` | `CkbTxFormal.Since` |
+| `Cell.occupiedBytes`, `capacitySufficient` | `CkbTxFormal.Capacity` |
+| `expandCellDep`, `expandCellDeps`, `DepGroupLookup` | `CkbTxFormal.DepGroup` |
+| `DaoScriptId`, `DaoContext`, `capacityOkWithDao`, phase-1/2 helpers | `CkbTxFormal.Dao` |
+| `Transaction`, `WellFormed` (incl. occupied + since), `effectiveCellDeps` | `CkbTxFormal.Transaction` |
+| Generic theorems | `CkbTxFormal.Framework.{ScriptGroup,Since,Median,WellFormed}` |
+
+Use framework `sinceValid` / median / occupied / dep_group / DAO shape helpers
+for base tx validity. Add since or DAO **script** logic inside an instance only
+if that contract's source reads them.
 
 ## Out of scope unless asked
 

@@ -1,16 +1,14 @@
 import CkbTxFormal.Cell
 import CkbTxFormal.Header
 import CkbTxFormal.Since
+import CkbTxFormal.Capacity
 
 /-!
 # CKB transaction structure (framework)
 
-Raw fields follow RFC 0022: `version`, `cell_deps`, `header_deps`, `inputs`,
-`outputs`, `outputs_data`, `witnesses`. Resolved `inputCells` are the VM view
-of inputs (not on the wire).
-
-`since` on each input is verified via `CkbTxFormal.Since` against a
-`ChainContext` (consensus, not lock-script).
+Raw fields follow RFC 0022. `since` via `CkbTxFormal.Since`. Occupied capacity
+via `CkbTxFormal.Capacity`. Dep-group expansion via `CkbTxFormal.DepGroup`
+(fills / checks `expandedCellDeps`).
 -/
 
 namespace CkbTxFormal
@@ -35,9 +33,6 @@ structure CellDep where
   depType  : DepType := .code
   deriving Repr
 
-/-- Abstract CKB transaction.
-    `expandedCellDeps` is a statement-level hook for post–dep-group expansion;
-    if empty, `effectiveCellDeps` falls back to `cellDeps` (see LIMITATIONS). -/
 structure Transaction where
   version     : UInt32 := 0
   cellDeps    : List CellDep := []
@@ -46,9 +41,7 @@ structure Transaction where
   outputs     : List CellOutput
   outputsData : List Bytes := []
   witnesses   : List Witness
-  /-- Resolved input cells (same length as `inputs`). -/
   inputCells  : List Cell
-  /-- Optional post-expansion deps (dep_group members inlined). -/
   expandedCellDeps : List CellDep := []
   deriving Repr
 
@@ -58,7 +51,6 @@ def Transaction.effectiveCellDeps (tx : Transaction) : List CellDep :=
 def Transaction.inputsResolved (tx : Transaction) : Prop :=
   tx.inputs.length = tx.inputCells.length
 
-/-- RFC 0022: `outputs_data` is parallel to `outputs`. -/
 def Transaction.outputsDataLenOk (tx : Transaction) : Prop :=
   tx.outputs.length = tx.outputsData.length
 
@@ -109,16 +101,20 @@ def Transaction.outputsCapacityNat (tx : Transaction) : Nat :=
 def Transaction.capacityConserved (tx : Transaction) : Prop :=
   tx.outputsCapacityNat ≤ tx.inputsCapacityNat
 
-/-- Consensus since check for all inputs. -/
 def Transaction.sinceValid (tx : Transaction) (ctx : ChainContext) : Bool :=
   txSinceValid tx.inputs ctx
 
-/-- Base well-formedness used as a foundation for contract instances.
-    Does **not** run lock/type scripts. -/
+def Transaction.outputsOccupiedOk (tx : Transaction) : Bool :=
+  outputsCapacitySufficient tx.outputs
+
+/-- Base well-formedness (no lock/type script execution).
+    Optional DAO compensation: use `capacityOkWithDao` from `Dao.lean` when
+    phase-2 withdrawals claim secondary issuance. -/
 structure Transaction.WellFormed (tx : Transaction) (ctx : ChainContext) : Prop where
   inputs_resolved : tx.inputsResolved
   outputs_data_len : tx.outputsDataLenOk
   capacity_ok : tx.capacityConserved
+  occupied_ok : tx.outputsOccupiedOk = true
   since_ok : tx.sinceValid ctx = true
 
 end CkbTxFormal
