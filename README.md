@@ -20,6 +20,7 @@ Repo: https://github.com/gpBlockchain/ckb-tx-formal
   Statement；另有 AlwaysSuccess / AlwaysFail 演示如何挂接接口。
 * 加密（Blake2b、SPHINCS+ 验签等）为公理，不假装证明后量子安全性。
 * 新增合约：按下方 “How to add a new contract” 在 `Contracts/<Name>/` 实现即可。
+* 技能：仓库内 [`skills/ckb-contract-formal-verification/SKILL.md`](skills/ckb-contract-formal-verification/SKILL.md)，说明如何对一个合约做形式化验证。
 
 ## Check / build
 
