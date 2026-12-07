@@ -14,6 +14,9 @@ Epoch packing matches CKB `EpochNumberWithFraction` / RFC 0017:
 
 Median time: consensus constant `MEDIAN_TIME_BLOCK_COUNT = 37`
 (`ckb` `spec/src/consensus.rs`).
+
+Header `dao` is the 32-byte field from RFC 0023 / RFC 0027:
+`C_i ‖ AR_i ‖ S_i ‖ U_i` (each unsigned 64-bit little-endian).
 -/
 
 namespace CkbTxFormal
@@ -78,10 +81,7 @@ def Epoch.lt (a b : Epoch) : Bool :=
 def Epoch.add? (self rhs : Epoch) : Option Epoch :=
   let self := self.normalize
   let rhs := rhs.normalize
-  -- number' = self.number + rhs.number
   let number0 := self.number + rhs.number
-  -- numerator = self.index * rhs.length + rhs.index * self.length
-  -- denominator = self.length * rhs.length
   let numerator := self.index * rhs.length + rhs.index * self.length
   let denominator := self.length * rhs.length
   if denominator = 0 then none
@@ -106,6 +106,8 @@ structure Header where
   timestamp : Nat
   version : UInt32 := 0
   parentHash : Hash32 := Hash32.zero
+  /-- RFC 0023/0027: 32-byte `dao` = `C_i ‖ AR_i ‖ S_i ‖ U_i` (u64 LE each). -/
+  dao : Bytes := List.replicate 32 (0 : Byte)
   deriving Repr
 
 /-- Insert `x` into an ascending list. -/

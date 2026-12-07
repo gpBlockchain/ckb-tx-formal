@@ -26,26 +26,27 @@ One sentence is enough, e.g.:
 
 2. **Use the CKB base model (framework) first.** Contract work sits on:
    - `CkbTxFormal.Cell` — `Script`, `Cell`, `OutPoint`, `CellInput` (**`since`**)
-   - `CkbTxFormal.Header` — `Header`, `Epoch` (`add?`, bounds), **37-block median**
+   - `CkbTxFormal.Header` — `Header` (**incl. `dao`**), `Epoch` (`add?`, bounds), **37-block median**
    - `CkbTxFormal.Since` — RFC 0017 decode / `sinceSatisfied` / `txSinceValid` / `ChainContext`
-   - `CkbTxFormal.Capacity` / `DepGroup` / `Dao` — occupied capacity, dep_group expand, DAO structure
+   - `CkbTxFormal.Capacity` / `DepGroup` / `Dao` — occupied capacity, dep_group expand, DAO structure + **`maximumWithdrawCapacity?`** / `DaoField`
    - `CkbTxFormal.Transaction` — full tx fields, script groups, **`Transaction.WellFormed`** (occupied + since)
    - `CkbTxFormal.Framework.Since` / `Framework.WellFormed` / `Framework.ScriptGroup` — generic theorems
    - `CkbTxFormal.Contract` — `Verdict ε`, `ScriptContext`, `LockContract`, `TypeContract`
 
    **`since` is consensus, not a lock check.** Reuse `tx.sinceValid ctx` /
    `Transaction.WellFormed` for base validity. Only add since logic inside a
-   contract instance if **that script’s source** reads `since` (rare).
+   contract instance if **that script’s source** reads `since` (NervosDao does).
 
 3. **Clone / open the framework** and add `CkbTxFormal/Contracts/<Name>/`.
-   References: `Contracts/SphincsLock/` (full), `Contracts/Skeleton/` (minimal).
+   References: `Contracts/SphincsLock/` (lock), `Contracts/NervosDao/` (type),
+   `Contracts/Skeleton/` (minimal).
 
 4. **Define errors** in `Error.lean`: contract-specific `ErrorCode`,
    `abbrev Result := Verdict ErrorCode`.
 
 5. **Model** args / cell data / witnesses as structures and predicates.
 
-6. **Implement** `Unlock.lean` (or type equivalent): decision function +
+6. **Implement** `Unlock.lean` / `Verify.lean`: decision function +
    `LockContract` / `TypeContract`. Reuse framework crypto axioms
    (`blake2bPersonal`, `ckbTxMessageAll`); put scheme-specific axioms in the
    instance. Do not pretend to prove cryptographic security.
@@ -62,20 +63,27 @@ One sentence is enough, e.g.:
 | Symbol | Module |
 |--------|--------|
 | `Verdict ε`, `ScriptContext`, `LockContract`, `TypeContract` | `CkbTxFormal.Contract` |
-| `Epoch`, `Header`, `MEDIAN_TIME_BLOCK_COUNT`, `medianTimestamp`, `medianTimeFromHeaders` | `CkbTxFormal.Header` |
-| `decodeSince`, `sinceSatisfied`, `txSinceValid`, `ChainContext`, `fromTipAndCommits` | `CkbTxFormal.Since` |
+| `Epoch`, `Header` (+ `dao`), median helpers | `CkbTxFormal.Header` |
+| `decodeSince`, `sinceSatisfied`, `txSinceValid`, `ChainContext` | `CkbTxFormal.Since` |
 | `Cell.occupiedBytes`, `capacitySufficient` | `CkbTxFormal.Capacity` |
 | `expandCellDep`, `expandCellDeps`, `DepGroupLookup` | `CkbTxFormal.DepGroup` |
-| `DaoScriptId`, `DaoContext`, `capacityOkWithDao`, phase-1/2 helpers | `CkbTxFormal.Dao` |
-| `Transaction`, `WellFormed` (incl. occupied + since), `effectiveCellDeps` | `CkbTxFormal.Transaction` |
+| `DaoScriptId`, `DaoField`, `extractDaoField`, `maximumWithdrawCapacity?`, phase helpers | `CkbTxFormal.Dao` |
+| `Transaction`, `WellFormed`, `effectiveCellDeps` | `CkbTxFormal.Transaction` |
+| NervosDao `TypeContract` / lock-period / witness index | `Contracts.NervosDao` |
 | Generic theorems | `CkbTxFormal.Framework.{ScriptGroup,Since,Median,WellFormed}` |
 
-Use framework `sinceValid` / median / occupied / dep_group / DAO shape helpers
-for base tx validity. Add since or DAO **script** logic inside an instance only
-if that contract's source reads them.
+## Existing instances
+
+* **SphincsLock** — lock script; crypto axiomatized.
+* **Skeleton** — AlwaysSuccess / AlwaysFail demos.
+* **NervosDao** — DAO type script (deposit, phase-1, phase-2). Proves accept/reject
+  for script checks including AR formula and 180-epoch since. Does **not** prove
+  live-chain AR induction or economic dilution properties. Header `dao` values
+  are model inputs.
 
 ## Out of scope unless asked
 
 - Proving hash/signature schemes themselves
 - Binary↔source reproducible builds
+- Live-chain AR accumulation / issuance economics
 - Exploit PoCs / substituting proofs with full-node regression

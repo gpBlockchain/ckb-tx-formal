@@ -41,6 +41,11 @@ def LockContract.run {ε : Type} (c : LockContract ε)
     (script : Script) (tx : Transaction) : Verdict ε :=
   c.verify { script := script, tx := tx }
 
+/-- Run a type contract on `(script, tx)`. -/
+def TypeContract.run {ε : Type} (c : TypeContract ε)
+    (script : Script) (tx : Transaction) : Verdict ε :=
+  c.verify { script := script, tx := tx }
+
 /-- Convenience: group witness lock bytes for the context's script. -/
 def ScriptContext.groupLockBytes? (ctx : ScriptContext) : Option Bytes :=
   ctx.tx.groupLockBytes? ctx.script
