@@ -1,4 +1,4 @@
-# Lean v4.34.1 Upgrade & pstack `/statechart` Audit Report (NervosDao)
+# Lean v4.34.1 Upgrade & pstack `/statechart` Audit Report (NervosDao, SphincsLock, Skeleton)
 
 ## 1. Lean v4.14.0 → v4.34.1 Compatibility Summary
 
@@ -28,7 +28,7 @@ Zero `native_decide` tactics remain anywhere under `CkbTxFormal/Contracts/Nervos
 
 ### 2.2 New Universal (`∀`) Theorems (`Theorems/Universal.lean`)
 
-Added 20 public universal (`∀`) theorems & supporting lemmas covering arbitrary scripts, cells, headers, epochs, and arbitrary-length multi-input / multi-output transactions (all closed purely in the Lean kernel with `Quot.sound` and `propext` at most):
+Added 22 public universal (`∀`) theorems & supporting lemmas covering arbitrary scripts, cells, headers, epochs, and arbitrary-length multi-input / multi-output transactions (all closed purely in the Lean kernel with `Quot.sound` and `propext` at most):
 
 | Category | Theorem | Property Proven |
 | --- | --- | --- |
@@ -198,4 +198,130 @@ STATECHART="<pstack-skill-dir>/statechart/scripts/statechart"
 "$STATECHART" /tmp/ckb-tx-formal-sc-pkg-univ/CkbTxFormal/Contracts/NervosDao/Theorems/Accept.lean accept_phase2 \
   --view scripts/statechart-views/nervos-dao-view.mjs \
   --out /tmp/sc-out-univ-accept-phase2
+```
+
+## 6. pstack Workflow Integration (SphincsLock, Skeleton, Repo-wide Gates)
+
+### 6.1 Repo-wide pure-kernel gate
+
+The remaining `native_decide` tactics outside NervosDao were replaced by pure-kernel `decide`. Every replacement compiled without changes to the statements:
+
+| File | Replaced | Replacement |
+| --- | :---: | --- |
+| `CkbTxFormal/Contracts/SphincsLock/ParamId.lean` | 6 | `by native_decide` → `by decide` (`constructFlag_sha2256s_unsigned`, `constructFlag_sha2256s_signed`, `flagToParamId_0x6a`, `flagToParamId_0x6b`, `hasSignature_0x6a`, `hasSignature_0x6b`) |
+| `CkbTxFormal/Framework/Since.lean` | 13 | `native_decide` → `decide` |
+| `CkbTxFormal/Dao.lean` | 6 | `native_decide` → `decide` |
+| `CkbTxFormal/Framework/Median.lean` | 5 | `native_decide` → `decide` |
+| `CkbTxFormal/Capacity.lean` | 3 | `native_decide` → `decide` |
+| `CkbTxFormal/Framework/WellFormed.lean` | 1 | `native_decide` → `decide` |
+
+`scripts/check.sh` now strips Lean comments (nested `/- … -/`, `/-- … -/`, and `--` line comments) and fails if any `sorry`, `admit`, or `native_decide` tactic remains under `CkbTxFormal/` or in `CkbTxFormal.lean`. The only remaining textual mention of `native_decide` is inside the module doc comment of `NervosDao/Theorems/Universal.lean`, which the gate ignores.
+
+New `scripts/audit-statechart.sh` locates pstack `statechart` via `$PSTACK_STATECHART` or auto-discovery, copies the package to a temp dir, and runs the Lean `/statechart` audit. `./scripts/check.sh --audit` (or `RUN_STATECHART=1`) requires it; plain `./scripts/check.sh` runs it automatically when `$PSTACK_STATECHART` is set, otherwise prints a note and still passes, so CI without pstack keeps working.
+
+### 6.2 SphincsLock audit
+
+Pure logic / encoding theorems (exit `0`, standard axioms only):
+
+| Theorem | Source File | Exit Code | Result |
+| --- | --- | :---: | --- |
+| `constructFlag_sha2256s_unsigned` | `SphincsLock/ParamId.lean` | `0` | Clean (kernel `decide`) |
+| `flagToParamId_0x6a` | `SphincsLock/ParamId.lean` | `0` | Clean (kernel `decide`) |
+| `hasSignature_0x6b` | `SphincsLock/ParamId.lean` | `0` | Clean (kernel `decide`) |
+| `ErrorCode.toNat_ofNat?` | `SphincsLock/Error.lean` | `0` | Clean |
+| `check_none_iff_valid` | `SphincsLock/Theorems/Header.lean` | `0` | Clean (`∀` over headers) |
+| `argsLenOk_iff` | `SphincsLock/Theorems/Args.lean` | `0` | Clean (`∀` over args) |
+
+All 15 theorems in `ParamId.lean`, the `Error.lean` round-trip theorem, `argsLenOk_iff`, and the three header iff/validity theorems were checked manually and all exit `0`.
+
+Intentional crypto trust boundary (exit `1`, expected): every SphincsLock theorem that unfolds `unlock` reaches the configuration-hash check `argsHashOk`, which calls `configHash` → the shared axiom `blake2bPersonal` (`CkbTxFormal/Crypto.lean`). `/statechart` reports exactly that one custom axiom for each of them:
+
+| Theorem | Source File | Exit Code | Custom axioms reported |
+| --- | --- | :---: | --- |
+| `unlock_accepts_well_formed` | `Theorems/Accept.lean` | `1` | `CkbTxFormal.blake2bPersonal` only |
+| `reject_message`, `reject_leaf_verify` | `Theorems/Accept.lean` | `1` | `CkbTxFormal.blake2bPersonal` only |
+| `reject_args_len`, `reject_multisig_hash` | `Theorems/Args.lean` | `1` | `CkbTxFormal.blake2bPersonal` only |
+| `reject_S_ne_reserved`, `reject_N_zero`, `reject_M_zero`, `reject_M_gt_N`, `reject_R_gt_M` | `Theorems/Header.lean` | `1` | `CkbTxFormal.blake2bPersonal` only |
+| `reject_missing_witness`, `reject_entry_count_ne_N`, `reject_sig_count_ne_M`, `reject_first_R_unsigned`, `reject_bad_params_or_lens` | `Theorems/Witness.lean` | `1` | `CkbTxFormal.blake2bPersonal` only |
+
+This is expected and transparent: cryptographic primitives are intentionally left uninterpreted (`blake2bPersonal`, `ckbTxMessageAll`, `sphincsVerify`); signature validity enters the acceptance theorem as a hypothesis (`allSigsValid`). `scripts/audit-statechart.sh` checks three of these informationally: it requires exit `1` and `blake2bPersonal` as the only custom axiom, and fails if anything else appears.
+
+### 6.3 Skeleton template audit
+
+`Contracts/Skeleton/Unlock.lean` gained template theorems: universal (`∀`) `alwaysSuccess_run_forall`, `alwaysFail_run_forall`, `alwaysSuccess_never_rejects`, `alwaysFail_never_accepts`, and kernel-`decide` fixtures `alwaysSuccess_run_empty_decide`, `alwaysFail_run_empty_decide`.
+
+| Theorem | Exit Code | Result |
+| --- | :---: | --- |
+| `alwaysSuccess_run_forall` | `0` | Clean |
+| `alwaysFail_never_accepts` | `0` | Clean |
+| `alwaysSuccess_run_empty_decide` | `0` | Clean (kernel `decide`) |
+| `alwaysFail_run_empty_decide` | `0` | Clean (kernel `decide`) |
+
+All 10 Skeleton theorems exit `0`.
+
+### 6.4 `./scripts/check.sh --audit` summary
+
+15 / 15 gated theorems exit `0` (NervosDao 5, SphincsLock 6, Skeleton 4); 3 informational SphincsLock theorems exit `1` with only `blake2bPersonal`; overall exit code `0`.
+
+### 6.5 Charts
+
+SphincsLock `constructFlag_sha2256s_unsigned`:
+
+```mermaid
+---
+title: "CKB SphincsLock - Lemma Dependency and Trust Audit"
+---
+flowchart TD
+  n0("constructFlag_sha2256s_unsigned: Param 53 unsigned encodes flag 0x6a (kernel decide)")
+  subgraph lg ["Legend"]
+    lg0["Theorem"]
+  end
+  classDef target fill:#e8f2ff,stroke:#1680f3,stroke-width:2.5px,color:#0d4ea6
+  class n0 target
+  class lg0 target
+```
+
+SphincsLock `unlock_accepts_well_formed` (exit `1`, intentional crypto axiom):
+
+```mermaid
+---
+title: "CKB SphincsLock - Lemma Dependency and Trust Audit"
+---
+flowchart TD
+  subgraph g0 ["CkbTxFormal.Contracts.SphincsLock.Theorems.Accept"]
+    n0("unlock_accepts_well_formed: Well-formed spend with valid signatures is accepted")
+  end
+  subgraph g1 ["CkbTxFormal.Crypto"]
+    n1{{"AXIOM blake2bPersonal: Uninterpreted Blake2b-256 with personalization (shared crypto axiom)<br/>Custom axiom"}}
+  end
+  n0 ==>|"via def"| n1
+  subgraph lg ["Legend"]
+    lg0["Theorem"]
+    lg1["Custom axiom"]
+    lg2["Arrows mean uses"]
+  end
+  classDef target fill:#e8f2ff,stroke:#1680f3,stroke-width:2.5px,color:#0d4ea6
+  classDef axiom fill:#fff3e6,stroke:#e8730c,stroke-width:2.5px,color:#b85a06
+  classDef note fill:#fafafa,stroke:#d4d4d8,stroke-width:1px,color:#52525b
+  class n0 target
+  class n1 axiom
+  class lg0 target
+  class lg1 axiom
+  class lg2 note
+```
+
+Skeleton `alwaysSuccess_run_empty_decide`:
+
+```mermaid
+---
+title: "CkbTxFormal Skeleton Template - Lemma Dependency and Trust Audit"
+---
+flowchart TD
+  n0("alwaysSuccess_run_empty_decide: Empty context accepted (kernel decide fixture)")
+  subgraph lg ["Legend"]
+    lg0["Theorem"]
+  end
+  classDef target fill:#e8f2ff,stroke:#1680f3,stroke-width:2.5px,color:#0d4ea6
+  class n0 target
+  class lg0 target
 ```

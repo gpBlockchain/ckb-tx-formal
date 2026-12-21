@@ -77,14 +77,14 @@ def constructFlag (paramId : Nat) (signed : Bool) : UInt8 :=
 
 /-- Concrete 1-of-1 SHA2-256s config flag (docs/advanced.md: `0x6a` = param 53, unsigned). -/
 theorem constructFlag_sha2256s_unsigned :
-    constructFlag 53 false = (0x6a : UInt8) := by native_decide
+    constructFlag 53 false = (0x6a : UInt8) := by decide
 
 theorem constructFlag_sha2256s_signed :
-    constructFlag 53 true = (0x6b : UInt8) := by native_decide
+    constructFlag 53 true = (0x6b : UInt8) := by decide
 
-theorem flagToParamId_0x6a : flagToParamId 0x6a = 53 := by native_decide
-theorem flagToParamId_0x6b : flagToParamId 0x6b = 53 := by native_decide
-theorem hasSignature_0x6a : hasSignature 0x6a = false := by native_decide
-theorem hasSignature_0x6b : hasSignature 0x6b = true := by native_decide
+theorem flagToParamId_0x6a : flagToParamId 0x6a = 53 := by decide
+theorem flagToParamId_0x6b : flagToParamId 0x6b = 53 := by decide
+theorem hasSignature_0x6a : hasSignature 0x6a = false := by decide
+theorem hasSignature_0x6b : hasSignature 0x6b = true := by decide
 
 end CkbTxFormal.Contracts.SphincsLock

@@ -173,24 +173,24 @@ theorem deposit_data_zeros (dao : DaoScriptId) :
 
 theorem absolute_epoch_since_flags :
     sinceIsAbsoluteEpoch (((1 : UInt64) <<< 61) ||| (5 : UInt64)) = true := by
-  native_decide
+  decide
 
 theorem extract_dao_field_roundtrip :
     let f : DaoField := { c := 100, ar := daoAR0, s := 3, u := 50 }
     extractDaoField (packDaoField f) = some f := by
-  native_decide
+  decide
 
 theorem maximum_withdraw_identity_ar :
     maximumWithdrawCapacity? 200 61 daoAR0 daoAR0 = some 200 := by
-  native_decide
+  decide
 
 theorem maximum_withdraw_rejects_zero_ar_m :
     maximumWithdrawCapacity? 200 61 100 0 = none := by
-  native_decide
+  decide
 
 theorem maximum_withdraw_rejects_underflow :
     maximumWithdrawCapacity? 50 61 daoAR0 daoAR0 = none := by
-  native_decide
+  decide
 
 /-- RFC example-shaped numbers: counted * AR_n / AR_m + occupied. -/
 theorem maximum_withdraw_rfc_shape :
@@ -198,6 +198,6 @@ theorem maximum_withdraw_rfc_shape :
       200000000000 10200000000
       10008616347796555 10000435847357921
     = some 200155259131 := by
-  native_decide
+  decide
 
 end CkbTxFormal
