@@ -36,16 +36,16 @@ def outputsCapacitySufficient (outputs : List Cell) : Bool :=
 theorem occupied_secp_blake160_args20 :
     let lock : Script := { codeHash := Hash32.zero, hashType := .type, args := List.replicate 20 0 }
     let c : Cell := { capacity := 61, lock := lock, data := [] }
-    c.occupiedBytes = 61 := by native_decide
+    c.occupiedBytes = 61 := by decide
 
 theorem capacitySufficient_exact_occupied :
     let lock : Script := { codeHash := Hash32.zero, hashType := .data, args := [] }
     let c : Cell := { capacity := 41, lock := lock, data := [] }  -- 8+32+1+0
-    c.capacitySufficient = true := by native_decide
+    c.capacitySufficient = true := by decide
 
 theorem capacityInsufficient_when_tight :
     let lock : Script := { codeHash := Hash32.zero, hashType := .data, args := [] }
     let c : Cell := { capacity := 40, lock := lock, data := [] }
-    c.capacitySufficient = false := by native_decide
+    c.capacitySufficient = false := by decide
 
 end CkbTxFormal

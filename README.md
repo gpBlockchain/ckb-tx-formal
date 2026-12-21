@@ -25,14 +25,36 @@ Repo: https://github.com/gpBlockchain/ckb-tx-formal
 
 ```bash
 curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
-  | sh -s -- -y --default-toolchain leanprover/lean4:v4.14.0
+  | sh -s -- -y --default-toolchain leanprover/lean4:v4.34.1
 source "$HOME/.elan/env"
 git clone https://github.com/gpBlockchain/ckb-tx-formal.git
 cd ckb-tx-formal
-./scripts/check.sh
+./scripts/check.sh          # build + zero sorry/admit + zero native_decide
+./scripts/check.sh --audit  # also enforce the pstack /statechart exit-0 audit
 ```
 
-Toolchain: `leanprover/lean4:v4.14.0` (no Mathlib).
+Toolchain: `leanprover/lean4:v4.34.1` (no Mathlib).
+
+## Verification gates and pstack `/statechart`
+
+* `./scripts/check.sh` builds the library and fails on any `sorry`, `admit`, or
+  `native_decide` tactic in `CkbTxFormal/` (comments are ignored). All proofs are
+  checked by the Lean kernel; the repository is free of `native_decide`.
+* `./scripts/check.sh --audit` (or `RUN_STATECHART=1`) additionally runs
+  `scripts/audit-statechart.sh`, which locates the pstack `/statechart` tool via
+  `$PSTACK_STATECHART` or auto-discovery and requires exit code `0` (standard
+  axioms only) on the core theorems of **NervosDao**, **SphincsLock**, and
+  **Skeleton**. Plain `./scripts/check.sh` runs the audit automatically when
+  `$PSTACK_STATECHART` is set; otherwise it prints a note, so CI without pstack
+  still passes.
+* SphincsLock theorems that unfold `unlock` depend on the intentional crypto
+  axiom `blake2bPersonal`; `/statechart` reports exit `1` with exactly that
+  axiom. The audit checks this transparently instead of gating on it.
+* Views: `scripts/statechart-views/{nervos-dao,sphincs-lock,skeleton}-view.mjs`.
+  Details: `docs/STATECHART_AUDIT.md`.
+* The reusable workflow (Layer 1 Lean + `/statechart`, Layer 2 TLA+ for
+  cross-transaction lifecycles, drift maintenance) is in
+  `skills/ckb-contract-formal-verification/SKILL.md`.
 
 ## Layout
 
@@ -47,7 +69,9 @@ CkbTxFormal/
   Transaction.lean         WellFormed (incl. occupied + since)
   Framework/{ScriptGroup,Since,Median,WellFormed}.lean
   Contracts/SphincsLock/ … Contracts/Skeleton/ …
-  Contracts/NervosDao/     Error, Model, Verify, Theorems/{Accept,Reject,Formula}
+  Contracts/NervosDao/     Error, Model, Verify, Theorems/{Accept,Reject,Formula,Universal}
+scripts/check.sh, scripts/audit-statechart.sh, scripts/statechart-views/
+docs/STATECHART_AUDIT.md
 skills/ckb-contract-formal-verification/SKILL.md
 ```
 
@@ -76,10 +100,13 @@ skills/ckb-contract-formal-verification/SKILL.md
 1. Sit on the **base model**: reuse `Transaction.WellFormed`, `sinceValid`,
    script groups, capacity — do **not** re-encode `since` inside the lock
    unless the script source reads it (NervosDao does).
-2. Create `CkbTxFormal/Contracts/<Name>/` with `Error.lean`, model, verify,
+2. Copy the pstack-ready template `CkbTxFormal/Contracts/Skeleton/` to
+   `CkbTxFormal/Contracts/<Name>/` with `Error.lean`, model, verify,
    `Theorems/`.
 3. `abbrev Result := Verdict ErrorCode`; implement `LockContract` / `TypeContract`.
-4. Prove accept/reject; no `sorry`. Import from `CkbTxFormal.lean`. Run
-   `./scripts/check.sh`.
+4. Prove accept/reject fixtures with kernel `decide` and core safety properties
+   as universal (`∀`) theorems; no `sorry`/`admit`/`native_decide`. Import from
+   `CkbTxFormal.lean`, add `scripts/statechart-views/<name>-view.mjs`, and run
+   `./scripts/check.sh --audit`.
 
 Full recipe: `skills/ckb-contract-formal-verification/SKILL.md`.

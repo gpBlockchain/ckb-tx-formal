@@ -52,4 +52,37 @@ theorem alwaysSuccess_run_empty :
 theorem alwaysFail_run_empty :
     alwaysFail.run emptyCtx.script emptyCtx.tx = .reject .failed := rfl
 
+/-! ## pstack-ready template theorems
+
+Copy these patterns into a new contract instance:
+* a universal (`∀`) safety theorem closed by `rfl` / `simp`, and
+* a concrete fixture closed by pure-kernel `decide`.
+Never use `sorry`, `admit`, or non-kernel evaluation tactics. -/
+
+/-- Universal: for any script and any transaction, `AlwaysSuccess` accepts. -/
+theorem alwaysSuccess_run_forall (script : Script) (tx : Transaction) :
+    alwaysSuccess.run script tx = Verdict.accept := rfl
+
+/-- Universal: for any script and any transaction, `AlwaysFail` rejects with `.failed`. -/
+theorem alwaysFail_run_forall (script : Script) (tx : Transaction) :
+    alwaysFail.run script tx = Verdict.reject FailError.failed := rfl
+
+/-- Universal: `AlwaysSuccess` never rejects. -/
+theorem alwaysSuccess_never_rejects (ctx : ScriptContext) :
+    (alwaysSuccess.verify ctx).isAccept = true := rfl
+
+/-- Universal: `AlwaysFail` never accepts. -/
+theorem alwaysFail_never_accepts (ctx : ScriptContext) :
+    (alwaysFail.verify ctx).isAccept = false := rfl
+
+/-- Concrete fixture: empty context is accepted (kernel `decide`). -/
+theorem alwaysSuccess_run_empty_decide :
+    decide (alwaysSuccess.run emptyCtx.script emptyCtx.tx = Verdict.accept) = true := by
+  decide
+
+/-- Concrete fixture: empty context is rejected (kernel `decide`). -/
+theorem alwaysFail_run_empty_decide :
+    decide (alwaysFail.run emptyCtx.script emptyCtx.tx = Verdict.reject FailError.failed) = true := by
+  decide
+
 end CkbTxFormal.Contracts.Skeleton

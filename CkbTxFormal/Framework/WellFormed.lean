@@ -43,6 +43,6 @@ theorem since_rejects_commit_len_mismatch :
         witnesses := []
         inputCells := [{ capacity := 0, lock := ⟨Hash32.zero, HashType.data1, []⟩ }] }
     tx.sinceValid (ctxBlock 0) = false := by
-  native_decide
+  decide
 
 end CkbTxFormal
