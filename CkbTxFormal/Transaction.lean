@@ -55,7 +55,7 @@ def Transaction.outputsDataLenOk (tx : Transaction) : Prop :=
   tx.outputs.length = tx.outputsData.length
 
 def Transaction.indexedInputs (tx : Transaction) : List (Nat × Cell) :=
-  List.enum tx.inputCells
+  tx.inputCells.zipIdx.map fun (c, i) => (i, c)
 
 def Transaction.lockGroupIndices (tx : Transaction) (script : Script) : List Nat :=
   (tx.indexedInputs.filter (fun (_, c) => c.lock.sameGroup script)).map (·.1)

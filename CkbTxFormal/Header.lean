@@ -127,7 +127,7 @@ def medianTimestamp (timestamps : List Nat) : Option Nat :=
   | [] => none
   | _ =>
     let sorted := listSortAsc timestamps
-    sorted.get? (sorted.length / 2)
+    sorted[sorted.length / 2]?
 
 /-- Take up to `MEDIAN_TIME_BLOCK_COUNT` most recent timestamps when the list
     is ordered **oldest → newest** (drop from the front). Near genesis, fewer

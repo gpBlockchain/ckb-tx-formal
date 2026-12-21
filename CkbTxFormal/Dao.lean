@@ -52,7 +52,7 @@ def Cell.isDaoWithdrawing (c : Cell) (dao : DaoScriptId) : Bool :=
 def bytesToU64LE (bs : Bytes) : Option Nat :=
   if bs.length != 8 then none
   else
-    some <| List.enum bs |>.foldl (fun acc (i, b) => acc + b.toNat * (256 ^ i)) 0
+    some <| bs.zipIdx |>.foldl (fun acc (b, i) => acc + b.toNat * (256 ^ i)) 0
 
 /-- Encode `n` (mod 2^64) as 8 little-endian bytes. -/
 def u64ToBytesLE (n : Nat) : Bytes :=

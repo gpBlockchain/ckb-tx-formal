@@ -183,6 +183,6 @@ def daoCompensation? (tx : Transaction) (env : DaoEnv) : Option Nat :=
           | Sum.inr maxW =>
             if maxW < cell.capacity.toNat then none
             else some (sum + (maxW - cell.capacity.toNat))
-  (List.enum tx.inputCells).foldl step (some 0)
+  (tx.inputCells.zipIdx.map fun (c, i) => (i, c)).foldl step (some 0)
 
 end CkbTxFormal.Contracts.NervosDao
