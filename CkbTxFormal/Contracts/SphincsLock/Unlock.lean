@@ -20,7 +20,7 @@ structure UnlockInput where
 
 def firstRSigned (w : WitnessLock) : Bool :=
   (List.range w.header.r).all fun idx =>
-    match w.entries.get? idx with
+    match w.entries[idx]? with
     | some p => p.signed
     | none => false
 

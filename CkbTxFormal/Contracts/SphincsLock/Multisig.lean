@@ -68,7 +68,7 @@ structure WitnessLock.StructurallyValid (w : WitnessLock) : Prop where
   sig_eq_m : w.sigCount = w.header.m
   first_r_signed :
     ∀ i : Nat, i < w.header.r →
-      ∃ p, w.entries.get? i = some p ∧ p.signed = true
+      ∃ p, w.entries[i]? = some p ∧ p.signed = true
   params_ok :
     ∀ p ∈ w.entries, isValidParamId p.paramId = true
   pk_len_ok :
