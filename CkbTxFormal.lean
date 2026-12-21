@@ -29,3 +29,4 @@ import CkbTxFormal.Contracts.NervosDao.Theorems.Fixtures
 import CkbTxFormal.Contracts.NervosDao.Theorems.Formula
 import CkbTxFormal.Contracts.NervosDao.Theorems.Accept
 import CkbTxFormal.Contracts.NervosDao.Theorems.Reject
+import CkbTxFormal.Contracts.NervosDao.Theorems.Universal
